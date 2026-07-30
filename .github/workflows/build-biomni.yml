@@ -15,27 +15,23 @@
 name: Build biomni SIF
 
 on:
-  # Manual trigger from the Actions tab — build on demand
   workflow_dispatch:
     inputs:
       tag:
         description: "Image tag (e.g. minimal-latest, v0.1)"
         required: true
         default: "minimal-latest"
-  # Auto-rebuild when the def file changes on main
   push:
     branches: [main]
     paths:
       - "biomni.def"
       - ".github/workflows/build-biomni.yml"
 
-# The GITHUB_TOKEN can push to ghcr.io if we grant packages: write
 permissions:
   contents: read
   packages: write
 
 env:
-  # Use a stable, known-good Apptainer version
   APPTAINER_VERSION: "1.3.6"
 
 jobs:
@@ -44,9 +40,6 @@ jobs:
     timeout-minutes: 90
 
     steps:
-      # ---- 1. Free up disk space on the runner ----------------------------
-      # GitHub ubuntu-latest runners have ~84 GB SSD but a lot is pre-filled.
-      # The biomni conda env + SIF build can use 15-25 GB. This reclaims ~10 GB.
       - name: Free up runner disk space
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
@@ -55,13 +48,9 @@ jobs:
           sudo rm -rf /var/lib/apt/lists/*
           df -h /
 
-      # ---- 2. Check out your repo (gets biomni.def) -----------------------
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # ---- 3. Install Apptainer on the runner -----------------------------
-      # This action downloads a pre-built Apptainer binary and adds it to PATH.
-      # No root needed for the install; the runner itself has sudo for the build.
       - name: Setup Apptainer
         uses: eWaterCycle/setup-apptainer@v2
         with:
@@ -70,24 +59,16 @@ jobs:
       - name: Verify Apptainer
         run: apptainer --version
 
-      # ---- 4. Build the SIF from the definition file ----------------------
-      # sudo -E preserves PATH so sudo can find the apptainer binary installed
-      # by the setup action. Bootstrap: docker pulls ubuntu:22.04 as the base.
       - name: Build SIF
         run: |
           sudo -E apptainer build biomni.sif biomni.def
           ls -lh biomni.sif
 
-      # ---- 5. Quick smoke test inside the built image ---------------------
       - name: Smoke test
         run: |
           apptainer exec biomni.sif python -c "import biomni; print('biomni import OK')"
           apptainer exec biomni.sif python --version
 
-      # ---- 6. Push the SIF to GHCR via oras:// protocol -------------------
-      # GHCR stores SIFs as OCI artifacts. The namespace MUST be lowercase
-      # (capitals cause "could not parse reference" — apptainer issue #2272).
-      # We use the built-in GITHUB_TOKEN for auth; no PAT needed.
       - name: Lowercase owner name
         id: owner
         run: |
@@ -97,7 +78,7 @@ jobs:
       - name: Login to GHCR
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | \
-            apptainer registry login --username ${{ github.actor }} --password-stdin oras://ghcr.io
+            sudo -E apptainer registry login --username ${{ github.actor }} --password-stdin oras://ghcr.io
 
       - name: Determine tag
         id: tag
@@ -110,14 +91,10 @@ jobs:
 
       - name: Push SIF to GHCR
         run: |
-          apptainer push biomni.sif \
+          sudo -E apptainer push biomni.sif \
             oras://ghcr.io/${{ steps.owner.outputs.owner }}/biomni:${{ steps.tag.outputs.tag }}
 
-      # ---- 7. Print the pull command for the user -------------------------
       - name: Summary
         run: |
-          echo "::notice::SIF published. Pull on your HPC with:"
-          echo "::notice::apptainer pull biomni.sif oras://ghcr.io/${{ steps.owner.outputs.owner }}/biomni:${{ steps.tag.outputs.tag }}"
-          echo ""
-          echo "Pull command:"
+          echo "Pull command for your HPC:"
           echo "  apptainer pull biomni.sif oras://ghcr.io/${{ steps.owner.outputs.owner }}/biomni:${{ steps.tag.outputs.tag }}"
