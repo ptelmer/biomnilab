@@ -3,7 +3,7 @@ From: ubuntu:22.04
 
 %labels
     Author    your-name
-    Version   0.2
+    Version   0.3
     Biomni    snap-stanford minimal (environment.yml only)
 
 %environment
@@ -22,6 +22,9 @@ From: ubuntu:22.04
     bash /tmp/mc.sh -b -p /opt/conda
     rm /tmp/mc.sh
     /opt/conda/bin/conda config --set channel_priority flexible
+    # Accept Anaconda ToS for the defaults channels (required by recent conda)
+    /opt/conda/bin/conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main
+    /opt/conda/bin/conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r
 
     git clone --depth 1 https://github.com/snap-stanford/Biomni.git /opt/Biomni
     cd /opt/Biomni/biomni_env
