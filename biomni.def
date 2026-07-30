@@ -3,11 +3,12 @@ From: ubuntu:22.04
 
 %labels
     Author    your-name
-    Version   0.3
+    Version   0.4
     Biomni    snap-stanford minimal (environment.yml only)
 
 %environment
-    export PATH=/opt/conda/bin:/opt/conda/envs/biomni_e1/bin:$PATH
+    # biomni_e1 env FIRST so bare `python`/`pip` resolve to it, not base conda
+    export PATH=/opt/conda/envs/biomni_e1/bin:/opt/conda/bin:$PATH
     export CONDA_DEFAULT_ENV=biomni_e1
     export BIOMNI_DATA_PATH=/opt/biomni_data
 
